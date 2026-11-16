@@ -159,6 +159,13 @@ agent/tests/test_e2e_*.py
 # Local working notes
 NOTES.md
 .workbuddy/
+/start.txt
+
+# Checkout-local runtime state. This directory is used when
+# VIBE_TRADING_HOME="$PWD/.local-runtime" during development and may contain
+# user profiles, conversations, SQLite databases, WAL files, and other
+# sensitive or machine-specific state.
+/.local-runtime/
 
 # Agent tool aliases (auto-generated mirror of CLAUDE.md)
 AGENTS.md

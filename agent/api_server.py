@@ -278,6 +278,9 @@ register_portfolio_routes(app)
 from src.api.paper_trade_routes import register_paper_trade_routes  # noqa: E402
 register_paper_trade_routes(app)
 
+from src.api.advisor_routes import register_advisor_routes  # noqa: E402
+register_advisor_routes(app)
+
 from src.api.connection_routes import register_connection_routes  # noqa: E402
 register_connection_routes(app)
 

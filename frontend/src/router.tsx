@@ -41,6 +41,7 @@ const OptionsLab = lazy(() =>
 const PixelOffice = lazy(() =>
   import("@/pages/PixelOffice").then((m) => ({ default: m.PixelOffice })),
 );
+const Advisor = lazy(() => import("@/pages/Advisor").then((m) => ({ default: m.Advisor })));
 
 function PageLoader() {
   return (
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
       { path: "/research-artifacts", element: wrap(ResearchArtifacts) },
       { path: "/paper-trading", element: wrap(PaperTrading) },
       { path: "/portfolio", element: wrap(Portfolio) },
+      { path: "/advisor", element: wrap(Advisor) },
       { path: "/settings", element: wrap(Settings) },
       { path: "/runs/:runId", element: wrap(RunDetail) },
       { path: "/compare", element: wrap(Compare) },

@@ -1,0 +1,44 @@
+# Advisor 画像与风险模块
+
+本模块实现技术方案 M2 的前后端最小闭环：九步问卷、草稿恢复、画像版本、乐观锁、删除脱敏、风险意愿/能力/需求评分和适当性阻断。它不会筛选证券、生成投资信号或调用下单路径。
+
+## 启动
+
+要求 Python 3.11+、Node 22.22+，并已安装仓库后端与前端依赖。
+
+PowerShell 窗口一：
+
+```powershell
+$env:VT_ADVISOR_ENABLED='true'
+$env:VIBE_TRADING_HOME="$PWD\.local-runtime"
+.\.venv\Scripts\python.exe -m uvicorn api_server:app --app-dir agent --host 127.0.0.1 --port 8899
+```
+
+PowerShell 窗口二：
+
+```powershell
+$env:VITE_ADVISOR_ENABLED='true'
+npm --prefix frontend run dev
+```
+
+打开 `http://localhost:5899/advisor`。Vite 开发服务器固定使用 5899，并默认把 API 请求代理到 `http://127.0.0.1:8899`。画像数据库写入 `$env:VIBE_TRADING_HOME\advisor.db`；不要提交该文件。若 API 配置了认证 key，前端沿用现有认证流程。
+
+## 测试
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest agent\tests\test_advisor_profile_risk.py -q
+npm --prefix frontend run test:run -- src/pages/__tests__/Advisor.test.tsx
+npm --prefix frontend run build
+```
+
+核心测试映射：P01 最低画像缺失；P02 草稿恢复；P03 并发版本冲突；R01 风险能力作为上限；R02 零亏损与个股冲突；R03 偏好/禁投冲突；另覆盖重复提交去重和删除脱敏。
+
+## API
+
+- `GET /api/advisor/questionnaire`
+- `POST /api/advisor/drafts`、`GET /api/advisor/drafts/{id}`
+- `POST /api/advisor/profiles`
+- `GET/PUT/DELETE /api/advisor/profiles/{id}`
+- `POST /api/advisor/profiles/{id}/assess`
+
+接口统一返回 `data/error/meta`。写接口使用现有设置写权限；`VT_ADVISOR_ENABLED` 默认关闭，关闭时不注册这些路由。

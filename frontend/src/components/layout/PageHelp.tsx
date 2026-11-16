@@ -8,16 +8,19 @@ export function PageHelp() {
   const { pathname } = useLocation();
   const item = NAVIGATION_GROUPS.flatMap<NavigationItem>((group) => [...group.items]).find((entry) => isNavigationActive(entry.to, pathname));
   if (!item || item.id === "agent") return null;
+  const feature = item.id === "advisor" ? "港股策略顾问 / HK Advisor" : t(`layout.${item.id}`);
+  const description = item.id === "advisor" ? "建立版本化投资画像，并用确定性规则评估风险意愿、能力与需求。" : t(`navigation.descriptions.${item.id}`);
+  const instructions = item.id === "advisor" ? "按九个步骤填写；每步会保存草稿。确认后系统显示风险等级、冲突原因和修正建议。" : t(`navigation.instructions.${item.id}`);
   return (
     <details key={item.id} className="group border-b border-border/60 bg-card/50 px-4 py-2">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
         <CircleHelp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        {t("navigation.howTo", { feature: t(`layout.${item.id}`) })}
+        {t("navigation.howTo", { feature })}
         <ChevronDown className="ms-auto h-3 w-3 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <div className="max-w-3xl space-y-2 py-3 text-sm leading-relaxed">
-        <p>{t(`navigation.descriptions.${item.id}`)}</p>
-        <p className="text-muted-foreground">{t(`navigation.instructions.${item.id}`)}</p>
+        <p>{description}</p>
+        <p className="text-muted-foreground">{instructions}</p>
         {item.id === "reports" && <Link to="/" className="inline-flex text-primary underline underline-offset-2">{t("navigation.startResearch")}</Link>}
       </div>
     </details>
