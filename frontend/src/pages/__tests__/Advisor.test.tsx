@@ -8,9 +8,10 @@ const { saveDraft } = vi.hoisted(() => ({ saveDraft: vi.fn() }));
 vi.mock("@/lib/api", () => ({ advisorApi: {
   questionnaire: vi.fn().mockResolvedValue({ schema_version: "v1", steps: [
     { id: "one", title: "基本情况", description: "说明", fields: [{ name: "age_band", type: "select", label: "年龄范围", required: true, options: [{ value: "30-44", label: "30-44" }] }] },
-    { id: "two", title: "收入", description: "说明", fields: [{ name: "annual_income_hkd", type: "number", label: "年收入（港元）", required: true, options: [] }] },
+    { id: "two", title: "收入", description: "说明", fields: [{ name: "annual_income_usd", type: "number", label: "年收入（美元）", required: true, options: [] }] },
   ] }),
   getDraft: vi.fn(), saveDraft,
+  currentProfile: vi.fn().mockResolvedValue(null),
   createProfile: vi.fn(), assess: vi.fn(),
 }}));
 
@@ -30,5 +31,13 @@ describe("Advisor profile wizard", () => {
     await user.click(next);
     await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(expect.objectContaining({ current_step: 1, answers: { age_band: "30-44" } })));
     expect(await screen.findByText("收入")).toBeInTheDocument();
+  });
+
+  it("moves an industry between preferred and excluded selections", () => {
+    const store = useAdvisorStore.getState();
+    store.setIndustrySelection("excluded_industries", "technology", true);
+    store.setIndustrySelection("preferred_industries", "technology", true);
+    expect(useAdvisorStore.getState().answers.preferred_industries).toEqual(["technology"]);
+    expect(useAdvisorStore.getState().answers.excluded_industries).toEqual([]);
   });
 });

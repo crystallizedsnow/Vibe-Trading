@@ -32,10 +32,18 @@ class AdvisorProfileService:
     def save_profile(self, owner_id: str, answers_raw: dict[str, Any], profile_id: str | None = None,
                      expected_version: int | None = None) -> ProfileRecord:
         answers = ProfileAnswers.model_validate(answers_raw)
+        if answers.value_for_risk("annual_income_usd") is not None and answers.household_members is None:
+            raise ValueError("household_members is required for USD household income")
         canonical = json.dumps(answers.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(canonical.encode()).hexdigest()
-        row = self.repo.save_profile(profile_id or str(uuid.uuid4()), owner_id, canonical, digest, _now(), expected_version)
+        current = self.repo.get_current_profile(owner_id)
+        active_id = current["profile_id"] if current else (profile_id or str(uuid.uuid4()))
+        row = self.repo.save_profile(active_id, owner_id, canonical, digest, _now(), expected_version)
         return self._record(row)
+
+    def get_current_profile(self, owner_id: str) -> ProfileRecord | None:
+        row = self.repo.get_current_profile(owner_id)
+        return self._record(row) if row else None
 
     def get_profile(self, owner_id: str, profile_id: str) -> ProfileRecord | None:
         row = self.repo.get_profile(profile_id, owner_id)

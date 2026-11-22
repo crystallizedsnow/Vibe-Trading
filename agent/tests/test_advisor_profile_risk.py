@@ -4,6 +4,7 @@ import pytest
 
 from src.advisor.repository import VersionConflictError
 from src.advisor.service import AdvisorProfileService
+from src.advisor.ranges import midpoint, options
 
 
 def answers(**updates):
@@ -38,10 +39,20 @@ def test_p02_draft_resume_keeps_step_and_does_not_create_profile(service):
 def test_p03_stale_expected_version_does_not_overwrite(service):
     first = service.save_profile("owner", answers())
     second = service.save_profile("owner", answers(notes="new"), first.profile_id, 1)
-    assert second.version == 2
+    assert second.version == 1
     with pytest.raises(VersionConflictError):
-        service.save_profile("owner", answers(notes="stale"), first.profile_id, 1)
+        service.save_profile("owner", answers(notes="stale"), first.profile_id, 2)
     assert service.get_profile("owner", first.profile_id).answers.notes == "new"
+
+
+def test_one_current_profile_per_owner(service):
+    first = service.save_profile("owner", answers())
+    service.assess("owner", first.profile_id)
+    updated = service.save_profile("owner", answers(notes="changed"))
+    assert updated.profile_id == first.profile_id
+    assert updated.version == 1
+    assert updated.assessment is None
+    assert service.get_current_profile("owner").answers.notes == "changed"
 
 
 def test_identical_profile_submission_is_idempotent(service):
@@ -76,3 +87,50 @@ def test_delete_redacts_profile_answers(service):
     profile = service.save_profile("owner", answers())
     assert service.delete("owner", profile.profile_id)
     assert service.get_profile("owner", profile.profile_id) is None
+
+
+def test_usd_profile_and_legacy_hkd_are_separate(service):
+    usd = answers()
+    usd["annual_income_usd"] = usd.pop("annual_income_hkd")
+    usd["investable_amount_usd"] = usd.pop("investable_amount_hkd")
+    usd["cash_needed_within_12_months_usd"] = usd.pop("cash_needed_within_12_months_hkd")
+    usd["household_members"] = 4
+    profile = service.save_profile("owner", usd)
+    assert service.assess("owner", profile.profile_id).assessment is not None
+    with pytest.raises(ValueError, match="never mixed"):
+        service.save_profile("owner", {**usd, "annual_income_hkd": 1000})
+
+
+def test_range_selection_keeps_band_and_uses_midpoint(service):
+    usd = answers()
+    usd["annual_income_usd"] = "500000-750000"
+    usd["investable_amount_usd"] = "20000-50000"
+    usd["cash_needed_within_12_months_usd"] = "5000-20000"
+    usd["household_members"] = 3
+    for key in ("annual_income_hkd", "investable_amount_hkd", "cash_needed_within_12_months_hkd"):
+        usd.pop(key)
+    usd["emergency_fund_months"] = "3-6"
+    usd["investment_experience_years"] = "0-1"
+    profile = service.save_profile("owner", usd)
+    assert profile.answers.annual_income_usd is None
+    assert profile.answers.emergency_fund_months is None
+    assert profile.answers.value_for_risk("annual_income_usd") == 625000
+    assert profile.answers.value_for_risk("emergency_fund_months") == 4.5
+    assert profile.answers.investment_experience_years is None
+    assert profile.answers.range_version == "advisor_ranges_v3"
+    assert service.assess("owner", profile.profile_id).assessment.household_income_per_member_usd == 208333.33
+    assert profile.answers.selected_ranges["investable_amount_usd"] == "20000-50000"
+    assert service.assess("owner", profile.profile_id).assessment is not None
+    with pytest.raises(ValueError, match="invalid range"):
+        service.save_profile("owner", {**usd, "annual_income_usd": "bad"})
+
+
+def test_income_range_labels_are_readable_without_changing_codes():
+    income = options("annual_income_usd")
+    assert {row["value"]: row["label"] for row in income}["3000000+"] == "300万以上"
+    assert {row["value"]: row["label"] for row in income}["500000-750000"] == "50万–75万"
+    assert midpoint("annual_income_usd", "50000-100000", "advisor_ranges_v1") == 75000
+    assert midpoint("annual_income_usd", "50000-75000", "advisor_ranges_v2") == 62500
+    investable = {row["value"]: row["label"] for row in options("investable_amount_usd")}
+    assert investable["5000-20000"] == "0.5万–2万"
+    assert investable["1-5000"] == "不足0.5万"

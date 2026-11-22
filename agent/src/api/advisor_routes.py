@@ -17,7 +17,7 @@ _service: AdvisorProfileService | None = None
 
 
 def advisor_enabled() -> bool:
-    return os.getenv("VT_ADVISOR_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("VT_ADVISOR_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def get_advisor_service() -> AdvisorProfileService:
@@ -26,7 +26,7 @@ def get_advisor_service() -> AdvisorProfileService:
     return _service
 
 
-def _data(value: Any): return {"data": value, "error": None, "meta": {"schema_version": "advisor_profile_v1"}}
+def _data(value: Any): return {"data": value, "error": None, "meta": {"schema_version": "advisor_profile_v2_us"}}
 
 
 class DraftRequest(BaseModel):
@@ -63,6 +63,11 @@ def register_advisor_routes(app: FastAPI) -> None:
         except ValueError as exc: raise HTTPException(422, detail=str(exc)) from exc
         except VersionConflictError as exc: raise HTTPException(409, detail=str(exc)) from exc
         return _data(record.model_dump(mode="json"))
+
+    @app.get("/api/advisor/profile", dependencies=[Depends(require_auth)])
+    async def current_profile():
+        record = get_advisor_service().get_current_profile("local")
+        return _data(record.model_dump(mode="json") if record else None)
 
     @app.get("/api/advisor/profiles/{profile_id}", dependencies=[Depends(require_auth)])
     async def get_profile(profile_id: str):

@@ -1,4 +1,4 @@
-"""Deterministic Hong Kong beginner-advisor profile and risk domain."""
+"""Deterministic US stock research profile and risk domain."""
 
 from .service import AdvisorProfileService
 

@@ -7,7 +7,7 @@ export const NAVIGATION_GROUPS = [
     { id: "researchArtifacts", to: "/research-artifacts", icon: BookOpen },
     { id: "paperTrading", to: "/paper-trading", icon: FlaskConical },
     { id: "portfolio", to: "/portfolio", icon: WalletCards },
-    ...(import.meta.env.VITE_ADVISOR_ENABLED === "true" ? [{ id: "advisor" as const, to: "/advisor", icon: ShieldCheck }] : []),
+    ...(import.meta.env.VITE_ADVISOR_ENABLED !== "false" ? [{ id: "advisor" as const, to: "/advisor", icon: ShieldCheck }] : []),
   ] },
   { id: "analysis", items: [
     { id: "alphaZoo", to: "/alpha-zoo", icon: Layers },

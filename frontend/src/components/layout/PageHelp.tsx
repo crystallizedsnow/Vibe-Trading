@@ -8,7 +8,7 @@ export function PageHelp() {
   const { pathname } = useLocation();
   const item = NAVIGATION_GROUPS.flatMap<NavigationItem>((group) => [...group.items]).find((entry) => isNavigationActive(entry.to, pathname));
   if (!item || item.id === "agent") return null;
-  const feature = item.id === "advisor" ? "港股策略顾问 / HK Advisor" : t(`layout.${item.id}`);
+  const feature = item.id === "advisor" ? "美股研究画像 / US Stock Profile" : t(`layout.${item.id}`);
   const description = item.id === "advisor" ? "建立版本化投资画像，并用确定性规则评估风险意愿、能力与需求。" : t(`navigation.descriptions.${item.id}`);
   const instructions = item.id === "advisor" ? "按九个步骤填写；每步会保存草稿。确认后系统显示风险等级、冲突原因和修正建议。" : t(`navigation.instructions.${item.id}`);
   return (

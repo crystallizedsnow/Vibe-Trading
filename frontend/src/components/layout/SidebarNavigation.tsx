@@ -42,7 +42,7 @@ export function SidebarNavigation({ collapsed }: { collapsed: boolean }) {
       {!compact && <p className={cn("mb-1 px-3 text-[10px] font-medium text-muted-foreground/70", !drawer && "max-md:hidden")}>{t(`navigation.groups.${id}`)}</p>}
       <div className="space-y-0.5">
         {items.map(({ id: itemId, to, icon: Icon }) => {
-          const label = itemId === "advisor" ? "港股策略顾问 / HK Advisor" : t(`layout.${itemId}`);
+          const label = itemId === "advisor" ? "美股研究画像 / US Stock Profile" : t(`layout.${itemId}`);
           const description = itemId === "advisor" ? "建立投资画像并完成风险适当性评估。" : t(`navigation.descriptions.${itemId}`);
           const active = isNavigationActive(to, pathname);
           return (

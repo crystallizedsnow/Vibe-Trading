@@ -5,6 +5,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from .ranges import RANGES, RANGES_V1, RANGES_V2, midpoint
+
 
 class RiskLevel(str, Enum):
     conservative = "conservative"
@@ -21,14 +23,20 @@ class Severity(str, Enum):
 
 
 class ProfileAnswers(BaseModel):
+    selected_ranges: dict[str, str] = Field(default_factory=dict)
+    range_version: str | None = None
     age_band: Literal["18-29", "30-44", "45-59", "60+"]
-    investment_experience_years: int = Field(ge=0, le=80)
-    annual_income_hkd: float = Field(gt=0, le=1_000_000_000)
-    emergency_fund_months: float = Field(ge=0, le=120)
-    investable_amount_hkd: float = Field(gt=0, le=1_000_000_000)
-    cash_needed_within_12_months_hkd: float = Field(ge=0, le=1_000_000_000)
-    horizon_years: float = Field(gt=0, le=100)
-    max_acceptable_loss_pct: float = Field(ge=0, le=100)
+    investment_experience_years: float | None = Field(default=None, ge=0, le=80)
+    annual_income_hkd: float | None = Field(default=None, gt=0, le=1_000_000_000)
+    annual_income_usd: float | None = Field(default=None, gt=0, le=1_000_000_000)
+    household_members: int | None = Field(default=None, ge=1, le=30)
+    emergency_fund_months: float | None = Field(default=None, ge=0, le=120)
+    investable_amount_hkd: float | None = Field(default=None, gt=0, le=1_000_000_000)
+    cash_needed_within_12_months_hkd: float | None = Field(default=None, ge=0, le=1_000_000_000)
+    investable_amount_usd: float | None = Field(default=None, gt=0, le=1_000_000_000)
+    cash_needed_within_12_months_usd: float | None = Field(default=None, ge=0, le=1_000_000_000)
+    horizon_years: float | None = Field(default=None, gt=0, le=100)
+    max_acceptable_loss_pct: float | None = Field(default=None, ge=0, le=100)
     market_drop_reaction: Literal["sell_all", "reduce", "hold", "buy_more"]
     objective: Literal["capital_preservation", "income", "balanced_growth", "long_term_growth"]
     target_return_pct: float | None = Field(default=None, ge=0, le=100)
@@ -38,10 +46,52 @@ class ProfileAnswers(BaseModel):
     excluded_industries: list[str] = Field(default_factory=list, max_length=30)
     notes: str = Field(default="", max_length=1000)
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_ranges(cls, values: Any) -> Any:
+        if not isinstance(values, dict):
+            return values
+        values = values.copy()
+        selected = dict(values.get("selected_ranges") or {})
+        version = values.get("range_version") or "advisor_ranges_v3"
+        for field in RANGES:
+            if isinstance(values.get(field), str):
+                band = values[field]
+                try:
+                    midpoint(field, band, version)
+                except ValueError:
+                    if field == "annual_income_usd" and not values.get("range_version"):
+                        version = next((old for old in ("advisor_ranges_v2", "advisor_ranges_v1")
+                            if any(key == band for key, _, _ in (RANGES_V2 if old.endswith("v2") else RANGES_V1)[field])), version)
+                    midpoint(field, band, version)
+                values[field] = None
+                selected[field] = band
+            elif field in selected:
+                midpoint(field, selected[field], version)
+                values[field] = None
+        values["selected_ranges"] = selected
+        if selected:
+            values["range_version"] = version
+        return values
+
+    def value_for_risk(self, field: str) -> float | None:
+        if field in self.selected_ranges:
+            return midpoint(field, self.selected_ranges[field], self.range_version or "advisor_ranges_v1")
+        return getattr(self, field)
+
     @model_validator(mode="after")
     def validate_preferences(self):
         if not self.accepts_etf and not self.accepts_individual_stocks:
             raise ValueError("at least one of ETF or individual stocks must be accepted")
+        for field in ("investment_experience_years", "emergency_fund_months", "horizon_years", "max_acceptable_loss_pct"):
+            if self.value_for_risk(field) is None:
+                raise ValueError(f"missing {field}")
+        usd = tuple(self.value_for_risk(field) for field in ("annual_income_usd", "investable_amount_usd", "cash_needed_within_12_months_usd"))
+        hkd = (self.annual_income_hkd, self.investable_amount_hkd, self.cash_needed_within_12_months_hkd)
+        if not (all(v is not None for v in usd) and all(v is None for v in hkd)) and not (
+            all(v is not None for v in hkd) and all(v is None for v in usd)
+        ):
+            raise ValueError("provide all monetary fields in USD or all in HKD, never mixed")
         return self
 
 
@@ -54,6 +104,7 @@ class RiskReason(BaseModel):
 
 
 class RiskAssessment(BaseModel):
+    household_income_per_member_usd: float | None = None
     willingness: int = Field(ge=0, le=100)
     capacity: int = Field(ge=0, le=100)
     need: int = Field(ge=0, le=100)

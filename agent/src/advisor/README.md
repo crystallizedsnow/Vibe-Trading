@@ -9,7 +9,6 @@
 PowerShell 窗口一：
 
 ```powershell
-$env:VT_ADVISOR_ENABLED='true'
 $env:VIBE_TRADING_HOME="$PWD\.local-runtime"
 .\.venv\Scripts\python.exe -m uvicorn api_server:app --app-dir agent --host 127.0.0.1 --port 8899
 ```
@@ -17,7 +16,6 @@ $env:VIBE_TRADING_HOME="$PWD\.local-runtime"
 PowerShell 窗口二：
 
 ```powershell
-$env:VITE_ADVISOR_ENABLED='true'
 npm --prefix frontend run dev
 ```
 
@@ -41,4 +39,4 @@ npm --prefix frontend run build
 - `GET/PUT/DELETE /api/advisor/profiles/{id}`
 - `POST /api/advisor/profiles/{id}/assess`
 
-接口统一返回 `data/error/meta`。写接口使用现有设置写权限；`VT_ADVISOR_ENABLED` 默认关闭，关闭时不注册这些路由。
+接口统一返回 `data/error/meta`。写接口使用现有设置写权限。画像功能默认启用；如需关闭，在启动后端前设置 `$env:VT_ADVISOR_ENABLED='false'`，在启动前端前设置 `$env:VITE_ADVISOR_ENABLED='false'`。前端环境变量在构建时生效，修改后需重新启动或构建前端。

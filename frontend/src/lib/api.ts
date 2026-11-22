@@ -2252,16 +2252,17 @@ export const paperApi = {
   history: (id: string) => request<PaperResult[]>(`/api/paper-accounts/${encodeURIComponent(id)}/history`),
 };
 
-export interface AdvisorField { name: string; type: "number" | "select" | "boolean" | "tags" | "text"; label: string; help?: string; required: boolean; options: Array<{ value: string; label: string }>; min?: number | null; max?: number | null }
+export interface AdvisorField { name: string; type: "number" | "select" | "multiselect" | "boolean" | "tags" | "text"; label: string; help?: string; required: boolean; options: Array<{ value: string; label: string }>; min?: number | null; max?: number | null }
 export interface AdvisorStep { id: string; title: string; description: string; fields: AdvisorField[] }
 export interface AdvisorQuestionnaire { schema_version: string; steps: AdvisorStep[] }
 export interface AdvisorReason { code: string; severity: "warning" | "needs_confirmation" | "blocking"; message: string; field_paths: string[]; remediation: string[] }
-export interface AdvisorAssessment { willingness: number; capacity: number; need: number; final_level: string; blocked: boolean; reasons: AdvisorReason[]; model_version: string }
+export interface AdvisorAssessment { willingness: number; capacity: number; need: number; final_level: string; blocked: boolean; reasons: AdvisorReason[]; model_version: string; household_income_per_member_usd?: number | null }
 export interface AdvisorProfile { profile_id: string; version: number; answers: Record<string, unknown>; assessment: AdvisorAssessment | null }
 interface AdvisorEnvelope<T> { data: T; error: null; meta: { schema_version: string } }
 
 export const advisorApi = {
   questionnaire: async () => (await request<AdvisorEnvelope<AdvisorQuestionnaire>>("/api/advisor/questionnaire")).data,
+  currentProfile: async () => (await request<AdvisorEnvelope<AdvisorProfile | null>>("/api/advisor/profile")).data,
   getDraft: async (id: string) => (await request<AdvisorEnvelope<{ draft_id: string; current_step: number; answers: Record<string, unknown> }>>(`/api/advisor/drafts/${encodeURIComponent(id)}`)).data,
   saveDraft: async (body: { draft_id: string | null; current_step: number; answers: Record<string, unknown> }) =>
     (await request<AdvisorEnvelope<{ draft_id: string; current_step: number; answers: Record<string, unknown> }>>("/api/advisor/drafts", { method: "POST", body: JSON.stringify(body) })).data,
