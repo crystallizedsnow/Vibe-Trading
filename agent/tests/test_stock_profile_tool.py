@@ -139,7 +139,7 @@ class TestStockProfileSuccess:
         assert "defaultKeyStatistics" in requested_modules
         assert "recommendationTrend" in requested_modules
         assert "price" in requested_modules
-        assert len(requested_modules) == len(sp._ALL_SECTIONS) + 1
+        assert len(requested_modules) == len(sp._ALL_SECTIONS) + 2
 
     def test_section_subset_only_requests_those_modules(self):
         with patch.object(
@@ -157,7 +157,7 @@ class TestStockProfileSuccess:
 
         _, args, _ = mock_get.mock_calls[0]
         # Listing module is always requested alongside the chosen sections.
-        assert args[1] == ["price", "financialData"]
+        assert args[1] == ["price", "assetProfile", "financialData"]
 
     def test_missing_module_yields_empty_shaped_section(self):
         # Yahoo can omit a module for a symbol; shaper must not crash.

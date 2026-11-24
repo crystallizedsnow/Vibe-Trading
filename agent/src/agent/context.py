@@ -73,6 +73,12 @@ skill document, not recalled memory. They are not defaults to be tuned.
 
 ## Tools
 
+For personalized US stock recommendations, call `screen_us_stocks` with a
+server-resolved frozen profile before naming candidates. Confirm canonical
+identity before single-stock research and use
+`build_stock_research_snapshot` to validate evidence. Do not invent missing
+profile fields, prices, financial figures, or conclusions.
+
 {tool_descriptions}
 
 ## Skills (use load_skill to read full docs)

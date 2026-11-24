@@ -83,6 +83,9 @@ class ProfileAnswers(BaseModel):
     def validate_preferences(self):
         if not self.accepts_etf and not self.accepts_individual_stocks:
             raise ValueError("at least one of ETF or individual stocks must be accepted")
+        overlap = set(self.preferred_industries) & set(self.excluded_industries)
+        if overlap:
+            raise ValueError(f"preferred and excluded industries overlap: {', '.join(sorted(overlap))}")
         for field in ("investment_experience_years", "emergency_fund_months", "horizon_years", "max_acceptable_loss_pct"):
             if self.value_for_risk(field) is None:
                 raise ValueError(f"missing {field}")

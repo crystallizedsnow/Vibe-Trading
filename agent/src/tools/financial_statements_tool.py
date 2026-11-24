@@ -88,6 +88,8 @@ _SEC_CONCEPTS: dict[str, tuple[str, ...]] = {
         "NetCashProvidedByUsedInInvestingActivities",
         "NetCashProvidedByUsedInFinancingActivities",
         "PaymentsToAcquirePropertyPlantAndEquipment",
+        "PaymentsOfDividends",
+        "PaymentsOfDividendsCommonStock",
         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
     ),
     "indicators": (

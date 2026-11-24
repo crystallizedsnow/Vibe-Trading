@@ -11,7 +11,7 @@ import {
 } from "@/stores/agent";
 import { useSSE } from "@/hooks/useSSE";
 import { useLlmUsageCounter } from "@/hooks/useLlmUsageCounter";
-import { ApiError, AUTH_REQUIRED_MESSAGE, api, isAuthRequiredError, type GoalSnapshot, type MandateProposal, type MandateCommitted, type ScheduledResearchProposal, type LiveAction, type LiveHalted, type LLMSettings, type RunPreview } from "@/lib/api";
+import { ApiError, AUTH_REQUIRED_MESSAGE, api, advisorApi, isAuthRequiredError, type AdvisorProfile, type GoalSnapshot, type MandateProposal, type MandateCommitted, type ScheduledResearchProposal, type LiveAction, type LiveHalted, type LLMSettings, type RunPreview } from "@/lib/api";
 import {
   extractUploadedAttachments,
 } from "@/lib/attachments";
@@ -231,6 +231,16 @@ function goalContinuePrompt(snapshot: GoalSnapshot): string {
 
 /* ---------- Component ---------- */
 export function Agent() {
+  const [advisorProfile, setAdvisorProfile] = useState<AdvisorProfile | null>(null);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => { void advisorApi.currentProfile().then((profile) => {
+      if (active) setAdvisorProfile(profile);
+    }).catch(() => { if (active) setAdvisorProfile(null); }); };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, []);
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const listRef = useRef<HTMLDivElement>(null);
@@ -1990,6 +2000,17 @@ export function Agent() {
         className="border-t p-4 bg-background/80 backdrop-blur-sm"
       >
         <div className="max-w-3xl mx-auto">
+          <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>{advisorProfile
+              ? `美股研究画像 v${advisorProfile.version} · ${advisorProfile.assessment?.final_level ?? "待评估"}`
+              : "尚无美股研究画像"}</span>
+            <div className="flex gap-3">
+              {advisorProfile?.assessment && !advisorProfile.assessment.blocked && (
+                <button type="button" onClick={() => composerRef.current?.fill("按我的已评估画像推荐美股研究候选")}>生成推荐</button>
+              )}
+              <a href="/advisor">查看或修改画像</a>
+            </div>
+          </div>
           <LiveRuntimePanel
             ref={liveRuntimeRef}
             sessionId={sessionId}

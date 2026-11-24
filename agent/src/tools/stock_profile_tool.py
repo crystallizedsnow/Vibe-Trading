@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 _SECTION_MODULES: Dict[str, str] = {
     "key_stats": "defaultKeyStatistics",
     "financials": "financialData",
+    "dividends": "summaryDetail",
     "earnings_trend": "earningsTrend",
     "institution_ownership": "institutionOwnership",
     "insider_holders": "insiderHolders",
@@ -102,6 +103,12 @@ def _financials(module: Dict[str, Any]) -> Dict[str, Any]:
             "totalDebt",
         ),
     )
+
+
+def _dividends(module: Dict[str, Any]) -> Dict[str, Any]:
+    """Expose Yahoo's declared dividend snapshot without inferring history."""
+    return _pick(module, ("dividendRate", "dividendYield", "payoutRatio",
+                          "exDividendDate", "lastDividendValue", "lastDividendDate"))
 
 
 def _earnings_trend(module: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -219,6 +226,7 @@ def _listing_identity(
         ),
         "quote_type": price_module.get("quoteType"),
         "currency": price_module.get("currency"),
+        "market_cap": _raw(price_module.get("marketCap")),
     }
     underlying_symbol = price_module.get("underlyingSymbol")
     if underlying_symbol:
@@ -233,6 +241,7 @@ def _listing_identity(
 _SHAPERS = {
     "key_stats": _key_stats,
     "financials": _financials,
+    "dividends": _dividends,
     "earnings_trend": _earnings_trend,
     "institution_ownership": _institution_ownership,
     "insider_holders": _insider_holders,
@@ -316,7 +325,7 @@ class StockProfileTool(BaseTool):
                 },
                 "description": (
                     "Which profile sections to return. One or more of: "
-                    "key_stats, financials, earnings_trend, "
+                    "key_stats, financials, dividends, earnings_trend, "
                     "institution_ownership, insider_holders, "
                     "recommendation_trend. Defaults to all sections."
                 ),
@@ -351,9 +360,7 @@ class StockProfileTool(BaseTool):
         except ValueError as exc:
             return self._error(str(exc))
 
-        modules = list(
-            dict.fromkeys([_LISTING_MODULE, *(_SECTION_MODULES[n] for n in sections)])
-        )
+        modules = list(dict.fromkeys([_LISTING_MODULE, "assetProfile", *(_SECTION_MODULES[n] for n in sections)]))
         try:
             summary = get_quote_summary(ticker, modules)
         except Exception as exc:  # noqa: BLE001 - surface upstream as envelope
@@ -377,7 +384,10 @@ class StockProfileTool(BaseTool):
                 "ok": True,
                 "market": _market_for(ticker),
                 "source": "yahoo",
-                "data": {"ticker": ticker, "listing": listing, "sections": shaped},
+                "data": {"ticker": ticker, "listing": listing,
+                         "sector": (summary.get("assetProfile") or {}).get("sector"),
+                         "industry": (summary.get("assetProfile") or {}).get("industry"),
+                         "sections": shaped},
             },
             ensure_ascii=False,
         )

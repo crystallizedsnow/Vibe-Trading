@@ -77,10 +77,8 @@ def test_r02_zero_loss_with_stocks_blocks_recommendation(service):
 
 
 def test_r03_preference_exclusion_conflict_is_blocking(service):
-    profile = service.save_profile("owner", answers(preferred_industries=["地产"], excluded_industries=["地产"]))
-    assessed = service.assess("owner", profile.profile_id).assessment
-    assert assessed.blocked
-    assert "PREFERENCE_EXCLUSION_CONFLICT" in {r.code for r in assessed.reasons}
+    with pytest.raises(ValueError, match="overlap"):
+        service.save_profile("owner", answers(preferred_industries=["地产"], excluded_industries=["地产"]))
 
 
 def test_delete_redacts_profile_answers(service):
