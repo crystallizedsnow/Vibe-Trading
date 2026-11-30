@@ -64,13 +64,13 @@ class AdvisorRepository:
               a.assessment_json FROM advisor_profiles p
               JOIN advisor_profile_versions v ON v.profile_id=p.profile_id AND v.version=p.current_version
               LEFT JOIN advisor_risk_assessments a ON a.profile_id=p.profile_id AND a.profile_version=p.current_version
-              WHERE p.profile_id=? AND p.owner_id=? AND p.deleted_at IS NULL""", (profile_id, owner_id)).fetchone()
+              WHERE p.profile_id=? AND p.owner_id=? AND p.deleted_at IS NULL AND v.schema_version='advisor_profile_v3_hk'""", (profile_id, owner_id)).fetchone()
         return dict(row) if row else None
 
     def get_current_profile(self, owner_id: str) -> dict | None:
         with self._connect() as conn:
             row = conn.execute("""SELECT profile_id FROM advisor_profiles
-              WHERE owner_id=? AND deleted_at IS NULL ORDER BY updated_at DESC, profile_id DESC LIMIT 1""", (owner_id,)).fetchone()
+              WHERE owner_id=? AND deleted_at IS NULL AND profile_id IN (SELECT profile_id FROM advisor_profile_versions WHERE schema_version='advisor_profile_v3_hk') ORDER BY updated_at DESC, profile_id DESC LIMIT 1""", (owner_id,)).fetchone()
         return self.get_profile(row["profile_id"], owner_id) if row else None
 
     def save_profile(self, profile_id: str, owner_id: str, answers_json: str, content_hash: str,
@@ -93,7 +93,7 @@ class AdvisorRepository:
             conn.execute("""INSERT INTO advisor_profile_versions VALUES(?,?,?,?,?,?)
               ON CONFLICT(profile_id,version) DO UPDATE SET answers_json=excluded.answers_json,
               content_hash=excluded.content_hash,schema_version=excluded.schema_version,created_at=excluded.created_at""",
-                (profile_id, version, answers_json, content_hash, "advisor_profile_v2_us", now))
+                (profile_id, version, answers_json, content_hash, "advisor_profile_v3_hk", now))
             conn.execute("DELETE FROM advisor_risk_assessments WHERE profile_id=?", (profile_id,))
         return self.get_profile(profile_id, owner_id) or {}
 

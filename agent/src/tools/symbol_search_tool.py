@@ -164,6 +164,8 @@ _MARKET_BY_SUFFIX: Dict[str, str] = {
     "L": "uk",
     "VN": "vn",
 }
+_VALID_MARKET_FILTERS = tuple(sorted(set(_MARKET_BY_SUFFIX.values()) | {"crypto", "fx", "index"}))
+_HK_CANONICAL_RE = re.compile(r"^(\d{5})\.HK$", re.IGNORECASE)
 
 # Quote types Yahoo lists under a plain US ticker (``QQQ``, ``SPY``, ``VFIAX``).
 # The data layer already treats a bare ticker as ``us_equity``; only the
@@ -246,6 +248,15 @@ class SymbolSearchTool(BaseTool):
                 ),
                 "default": _DEFAULT_LIMIT,
             },
+            "market": {
+                "type": "string",
+                "enum": list(_VALID_MARKET_FILTERS),
+                "description": (
+                    "Optional market constraint applied after all sources are merged. "
+                    "Use 'hk' when resolving a Hong Kong screener candidate; this "
+                    "prevents a same-name US or other listing from being locked."
+                ),
+            },
         },
         "required": ["query"],
     }
@@ -255,8 +266,9 @@ class SymbolSearchTool(BaseTool):
         """Fan out across providers and return a merged candidate envelope.
 
         Args:
-            **kwargs: ``query`` (str, required free-text name/ticker) and
-                ``limit`` (int, optional; clamped to ``1.._MAX_LIMIT``).
+            **kwargs: ``query`` (str, required free-text name/ticker),
+            ``limit`` (int, optional; clamped to ``1.._MAX_LIMIT``), and
+            optional ``market`` constraint.
 
         Returns:
             A JSON envelope string. On success:
@@ -271,6 +283,10 @@ class SymbolSearchTool(BaseTool):
             return _error("'query' is required and must be a non-empty string")
 
         limit = _clamp_limit(kwargs.get("limit", _DEFAULT_LIMIT))
+        market_filter = kwargs.get("market")
+        if market_filter is not None:
+            if not isinstance(market_filter, str) or market_filter not in _VALID_MARKET_FILTERS:
+                return _error(f"market must be one of {list(_VALID_MARKET_FILTERS)}")
 
         candidates: List[Dict[str, Any]] = []
         sources: Dict[str, str] = {}
@@ -302,7 +318,17 @@ class SymbolSearchTool(BaseTool):
                 sources[public_source] = public_status or "ok"
                 candidates.extend(public_hits)
 
-        em_hits, sources["eastmoney"] = _search_eastmoney(query)
+        # Eastmoney suggest and Yahoo search do not reliably accept the
+        # project's canonical ``00700.HK`` spelling. For an HK-constrained
+        # canonical query, search the equivalent bare code, then apply the
+        # exact canonical-symbol check below. This is an adapter detail, not a
+        # relaxation of identity: a different code or venue is still rejected.
+        lookup_query = query
+        hk_match = _HK_CANONICAL_RE.fullmatch(query.strip()) if market_filter == "hk" else None
+        if hk_match:
+            lookup_query = str(int(hk_match.group(1)))
+
+        em_hits, sources["eastmoney"] = _search_eastmoney(lookup_query)
         candidates.extend(em_hits)
 
         # An explicit FX pair searches Yahoo by its canonical ``XXXYYY=X``
@@ -311,7 +337,7 @@ class SymbolSearchTool(BaseTool):
         # Yahoo (the earlier "GBP/USD -> 0 candidates" failure) never turns a
         # canonical pair into nothing.
         fx_pair = _canonical_fx_pair(query)
-        yh_hits, sources["yahoo"] = _search_yahoo(fx_pair or query)
+        yh_hits, sources["yahoo"] = _search_yahoo(fx_pair or lookup_query)
         candidates.extend(yh_hits)
         if fx_pair is not None:
             pair_no_x = fx_pair[:-2]
@@ -380,15 +406,27 @@ class SymbolSearchTool(BaseTool):
         merged, sources["sec_edgar"] = _enrich_us_cik(merged)
         if sources["sec_edgar"] == _NO_US:
             del sources["sec_edgar"]
+        if market_filter is not None:
+            merged = [
+                candidate for candidate in merged
+                if str(candidate.get("market") or "").casefold() == market_filter
+            ]
+        if hk_match:
+            expected = f"{hk_match.group(1)}.HK".upper()
+            merged = [
+                candidate for candidate in merged
+                if str(candidate.get("symbol") or "").upper() == expected
+            ]
         merged = merged[:limit]
 
         return json.dumps(
             {
                 "ok": True,
-                "market": "multi",
+                "market": market_filter or "multi",
                 "source": "symbol_search",
                 "data": {
                     "query": query,
+                    "market_filter": market_filter,
                     "count": len(merged),
                     "candidates": merged,
                     "sources": sources,

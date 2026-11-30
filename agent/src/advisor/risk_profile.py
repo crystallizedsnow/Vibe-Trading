@@ -12,10 +12,9 @@ def _band(score: int) -> RiskLevel:
 
 
 def assess_risk(a: ProfileAnswers) -> RiskAssessment:
-    investable = a.value_for_risk("investable_amount_usd") or a.investable_amount_hkd
-    needed_usd = a.value_for_risk("cash_needed_within_12_months_usd")
-    needed = needed_usd if needed_usd is not None else a.cash_needed_within_12_months_hkd
-    currency = "usd" if a.value_for_risk("investable_amount_usd") is not None else "hkd"
+    investable = a.value_for_risk("investable_amount_hkd")
+    needed = a.value_for_risk("cash_needed_within_12_months_hkd")
+    currency = "hkd"
     assert investable is not None and needed is not None
     experience = a.value_for_risk("investment_experience_years")
     emergency = a.value_for_risk("emergency_fund_months")
@@ -38,32 +37,30 @@ def assess_risk(a: ProfileAnswers) -> RiskAssessment:
     reasons: list[RiskReason] = []
 
     if emergency < 3:
-        reasons.append(RiskReason(code="INSUFFICIENT_EMERGENCY_FUND", severity=Severity.blocking,
-            message="应急资金不足三个月，暂不适合生成具体证券建议。", field_paths=["emergency_fund_months"],
+        reasons.append(RiskReason(code="INSUFFICIENT_EMERGENCY_FUND", severity=Severity.warning,
+            message="应急资金不足三个月，请注意个股投资风险。", field_paths=["emergency_fund_months"],
             remediation=["先建立至少三个月应急资金", "降低本次可投资金额后重新评估"]))
     if needed >= investable:
-        reasons.append(RiskReason(code="NEAR_TERM_LIQUIDITY_CONFLICT", severity=Severity.blocking,
+        reasons.append(RiskReason(code="NEAR_TERM_LIQUIDITY_CONFLICT", severity=Severity.warning,
             message="未来十二个月用款不低于可投资金额。", field_paths=[f"cash_needed_within_12_months_{currency}", f"investable_amount_{currency}"],
             remediation=["减少投资金额", "延后投资计划"]))
     if acceptable_loss == 0 and a.accepts_individual_stocks:
-        reasons.append(RiskReason(code="LOSS_AVERSION_EQUITY_CONFLICT", severity=Severity.blocking,
+        reasons.append(RiskReason(code="LOSS_AVERSION_EQUITY_CONFLICT", severity=Severity.warning,
             message="不能接受亏损与投资个股相冲突。", field_paths=["max_acceptable_loss_pct", "accepts_individual_stocks"],
             remediation=["取消个股偏好", "重新确认可承受亏损"]))
     overlap = sorted(set(a.preferred_industries) & set(a.excluded_industries))
     if overlap:
-        reasons.append(RiskReason(code="PREFERENCE_EXCLUSION_CONFLICT", severity=Severity.blocking,
+        reasons.append(RiskReason(code="PREFERENCE_EXCLUSION_CONFLICT", severity=Severity.warning,
             message=f"行业同时出现在偏好与禁投列表：{', '.join(overlap)}", field_paths=["preferred_industries", "excluded_industries"],
             remediation=["从偏好或禁投列表中移除冲突行业"]))
     if target >= 12 and horizon < 3:
-        reasons.append(RiskReason(code="HORIZON_RETURN_CONFLICT", severity=Severity.needs_confirmation,
+        reasons.append(RiskReason(code="HORIZON_RETURN_CONFLICT", severity=Severity.warning,
             message="短期限与较高目标回报存在冲突。", field_paths=["horizon_years", "target_return_pct"],
             remediation=["延长投资期限", "降低目标回报"]))
 
     final_score = min(willingness, capacity)
-    if any(r.severity == Severity.needs_confirmation for r in reasons): final_score = min(final_score, 39)
-    blocked = any(r.severity == Severity.blocking for r in reasons)
-    if blocked: final_score = min(final_score, 19)
+    blocked = False
     return RiskAssessment(willingness=willingness, capacity=capacity, need=need,
         final_level=_band(final_score), blocked=blocked, reasons=reasons,
-        household_income_per_member_usd=(round(a.value_for_risk("annual_income_usd") / a.household_members, 2)
-            if a.household_members and a.value_for_risk("annual_income_usd") is not None else None))
+        household_income_per_member_hkd=(round(a.value_for_risk("annual_income_hkd") / a.household_members, 2)
+            if a.household_members and a.value_for_risk("annual_income_hkd") is not None else None))

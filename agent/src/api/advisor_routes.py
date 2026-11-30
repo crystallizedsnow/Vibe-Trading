@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 from src.advisor.questionnaire import QUESTIONNAIRE
 from src.advisor.repository import VersionConflictError
 from src.advisor.service import AdvisorProfileService
-from src.advisor.research import StockResearchService
 from src.api.security import require_auth, require_settings_write_auth
 from src.config.paths import get_runtime_root
 
@@ -27,7 +26,7 @@ def get_advisor_service() -> AdvisorProfileService:
     return _service
 
 
-def _data(value: Any): return {"data": value, "error": None, "meta": {"schema_version": "advisor_profile_v2_us"}}
+def _data(value: Any): return {"data": value, "error": None, "meta": {"schema_version": "advisor_profile_v3_hk"}}
 
 
 class DraftRequest(BaseModel):
@@ -42,47 +41,8 @@ class ProfileRequest(BaseModel):
     answers: dict[str, Any]
 
 
-class ScreenRequest(BaseModel):
-    profile_id: str
-    profile_version: int
-    as_of: str | None = None
-    universe_version: str = "us_common_stock_v1"
-    max_candidates: int = Field(default=10, ge=1, le=10)
-
-
-class SnapshotRequest(BaseModel):
-    symbol: str
-    profile_id: str
-    profile_version: int
-    evidence_refs: dict[str, str]
-    source_run_id: str | None = None
-    as_of: str | None = None
-
-
-def get_research_service() -> StockResearchService:
-    from src.tools import build_registry
-
-    registry = build_registry(include_shell_tools=False)
-    return StockResearchService(get_advisor_service(), get_runtime_root() / "advisor_research",
-                                lambda name, params: registry.execute(name, params))
-
-
 def register_advisor_routes(app: FastAPI) -> None:
     if not advisor_enabled(): return
-
-    @app.post("/api/advisor/screen-us-stocks", dependencies=[Depends(require_auth)])
-    async def screen_us_stocks(payload: ScreenRequest):
-        try:
-            return _data(get_research_service().screen_us_stocks("local", **payload.model_dump()))
-        except (ValueError, FileNotFoundError) as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
-
-    @app.post("/api/advisor/stock-research-snapshot", dependencies=[Depends(require_auth)])
-    async def build_stock_research_snapshot(payload: SnapshotRequest):
-        try:
-            return _data(get_research_service().build_stock_research_snapshot("local", **payload.model_dump()))
-        except (ValueError, FileNotFoundError) as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
 
     @app.get("/api/advisor/questionnaire", dependencies=[Depends(require_auth)])
     async def questionnaire(): return _data(QUESTIONNAIRE.model_dump(mode="json"))

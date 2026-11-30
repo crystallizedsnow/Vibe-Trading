@@ -8,7 +8,7 @@ const { saveDraft } = vi.hoisted(() => ({ saveDraft: vi.fn() }));
 vi.mock("@/lib/api", () => ({ advisorApi: {
   questionnaire: vi.fn().mockResolvedValue({ schema_version: "v1", steps: [
     { id: "one", title: "基本情况", description: "说明", fields: [{ name: "age_band", type: "select", label: "年龄范围", required: true, options: [{ value: "30-44", label: "30-44" }] }] },
-    { id: "two", title: "收入", description: "说明", fields: [{ name: "annual_income_usd", type: "number", label: "年收入（美元）", required: true, options: [] }] },
+    { id: "two", title: "收入", description: "说明", fields: [{ name: "annual_income_hkd", type: "number", label: "年收入（港币）", required: true, options: [] }] },
   ] }),
   getDraft: vi.fn(), saveDraft,
   currentProfile: vi.fn().mockResolvedValue(null),

@@ -1,4 +1,4 @@
-"""Validated, immutable inputs for personalized US equity research."""
+"""Validated, immutable inputs for personalized Hong Kong equity research."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from .models import ProfileRecord
 
 
-MAPPING_VERSION = "advisor_us_mapping_v1"
+MAPPING_VERSION = "advisor_hk_mapping_v1"
 
 
 @dataclass(frozen=True)
@@ -28,8 +28,6 @@ def map_research_preferences(profile: ProfileRecord) -> ResearchPreferences:
     """Map saved answers only; never turn questionnaire midpoints into limits."""
     if profile.assessment is None:
         raise ValueError("risk assessment required")
-    if profile.assessment.blocked:
-        raise ValueError("risk assessment blocked")
     if not profile.answers.accepts_individual_stocks:
         raise ValueError("individual stocks not accepted")
     risk = {
@@ -45,7 +43,7 @@ def map_research_preferences(profile: ProfileRecord) -> ResearchPreferences:
         "long_term_growth": "growth", "capital_preservation": "capital_preservation",
     }[profile.answers.objective]
     return ResearchPreferences(
-        market="US", risk_level=risk, investment_horizon=horizon,
+        market="HK", risk_level=risk, investment_horizon=horizon,
         objectives=(objective,),
         preferred_sectors=tuple(profile.answers.preferred_industries),
         excluded_sectors=tuple(profile.answers.excluded_industries),

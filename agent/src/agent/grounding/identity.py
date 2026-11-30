@@ -499,6 +499,12 @@ class _IdentityMixin:
                 )
             return ToolAuthorization(allowed=True)
 
+        # Candidate discovery operates on an as-yet-unconfirmed universe.  Its
+        # rows are evidence inputs, not authorization for single-stock tools.
+        # The latter still require a separate successful search_symbol turn.
+        if tool_name == "screen_market":
+            return ToolAuthorization(allowed=True)
+
         symbols = tuple(self._extract_symbol_arguments(arguments))
         if not symbols:
             return ToolAuthorization(allowed=True)

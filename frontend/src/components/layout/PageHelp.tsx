@@ -8,9 +8,9 @@ export function PageHelp() {
   const { pathname } = useLocation();
   const item = NAVIGATION_GROUPS.flatMap<NavigationItem>((group) => [...group.items]).find((entry) => isNavigationActive(entry.to, pathname));
   if (!item || item.id === "agent") return null;
-  const feature = item.id === "advisor" ? "美股研究画像 / US Stock Profile" : t(`layout.${item.id}`);
-  const description = item.id === "advisor" ? "建立版本化投资画像，并用确定性规则评估风险意愿、能力与需求。" : t(`navigation.descriptions.${item.id}`);
-  const instructions = item.id === "advisor" ? "按九个步骤填写；每步会保存草稿。确认后系统显示风险等级、冲突原因和修正建议。" : t(`navigation.instructions.${item.id}`);
+  const feature = item.id === "advisor" ? "港股投资画像" : t(`layout.${item.id}`);
+  const description = item.id === "advisor" ? "查看已保存的投资画像和风险评估。" : t(`navigation.descriptions.${item.id}`);
+  const instructions = item.id === "advisor" ? "未填写时进入填写页面；完成问卷后可在查看页面核对画像。" : t(`navigation.instructions.${item.id}`);
   return (
     <details key={item.id} className="group border-b border-border/60 bg-card/50 px-4 py-2">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">

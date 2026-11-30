@@ -31,6 +31,9 @@ const markdownComponents: ReactMarkdownOptions["components"] = {
   },
   a: ({ node, ...props }) => {
     void node;
+    if (props.href === "/advisor" || props.href === "/advisor/edit") {
+      return <a {...props} />;
+    }
     const report = props.href?.match(/^\/api\/reports\/([0-9a-f]{32})$/);
     if (report) {
       return <a {...props} onClick={(event) => {

@@ -2256,7 +2256,7 @@ export interface AdvisorField { name: string; type: "number" | "select" | "multi
 export interface AdvisorStep { id: string; title: string; description: string; fields: AdvisorField[] }
 export interface AdvisorQuestionnaire { schema_version: string; steps: AdvisorStep[] }
 export interface AdvisorReason { code: string; severity: "warning" | "needs_confirmation" | "blocking"; message: string; field_paths: string[]; remediation: string[] }
-export interface AdvisorAssessment { willingness: number; capacity: number; need: number; final_level: string; blocked: boolean; reasons: AdvisorReason[]; model_version: string; household_income_per_member_usd?: number | null }
+export interface AdvisorAssessment { willingness: number; capacity: number; need: number; final_level: string; blocked: boolean; reasons: AdvisorReason[]; model_version: string; household_income_per_member_hkd?: number | null }
 export interface AdvisorProfile { profile_id: string; version: number; answers: Record<string, unknown>; assessment: AdvisorAssessment | null }
 interface AdvisorEnvelope<T> { data: T; error: null; meta: { schema_version: string } }
 

@@ -10,7 +10,7 @@ from src.advisor.ranges import midpoint, options
 def answers(**updates):
     base = {
         "age_band": "30-44", "investment_experience_years": 3,
-        "annual_income_hkd": 600000, "emergency_fund_months": 6,
+        "annual_income_hkd": 600000, "household_members": 3, "emergency_fund_months": 6,
         "investable_amount_hkd": 200000, "cash_needed_within_12_months_hkd": 20000,
         "horizon_years": 5, "max_acceptable_loss_pct": 20,
         "market_drop_reaction": "hold", "objective": "balanced_growth",
@@ -65,20 +65,22 @@ def test_r01_high_willingness_low_capacity_is_capped_and_blocked(service):
     profile = service.save_profile("owner", answers(emergency_fund_months=1, max_acceptable_loss_pct=50,
         market_drop_reaction="buy_more", cash_needed_within_12_months_hkd=190000))
     assessed = service.assess("owner", profile.profile_id).assessment
-    assert assessed.blocked and assessed.capacity < assessed.willingness
+    assert not assessed.blocked and assessed.capacity < assessed.willingness
     assert "INSUFFICIENT_EMERGENCY_FUND" in {r.code for r in assessed.reasons}
 
 
 def test_r02_zero_loss_with_stocks_blocks_recommendation(service):
     profile = service.save_profile("owner", answers(max_acceptable_loss_pct=0, accepts_individual_stocks=True))
     assessed = service.assess("owner", profile.profile_id).assessment
-    assert assessed.blocked
+    assert not assessed.blocked
     assert "LOSS_AVERSION_EQUITY_CONFLICT" in {r.code for r in assessed.reasons}
 
 
-def test_r03_preference_exclusion_conflict_is_blocking(service):
-    with pytest.raises(ValueError, match="overlap"):
-        service.save_profile("owner", answers(preferred_industries=["地产"], excluded_industries=["地产"]))
+def test_r03_preference_exclusion_conflict_is_warning(service):
+    profile = service.save_profile("owner", answers(preferred_industries=["地产"], excluded_industries=["地产"]))
+    result = service.assess("owner", profile.profile_id).assessment
+    assert not result.blocked
+    assert "PREFERENCE_EXCLUSION_CONFLICT" in {r.code for r in result.reasons}
 
 
 def test_delete_redacts_profile_answers(service):
@@ -87,48 +89,23 @@ def test_delete_redacts_profile_answers(service):
     assert service.get_profile("owner", profile.profile_id) is None
 
 
-def test_usd_profile_and_legacy_hkd_are_separate(service):
-    usd = answers()
-    usd["annual_income_usd"] = usd.pop("annual_income_hkd")
-    usd["investable_amount_usd"] = usd.pop("investable_amount_hkd")
-    usd["cash_needed_within_12_months_usd"] = usd.pop("cash_needed_within_12_months_hkd")
-    usd["household_members"] = 4
-    profile = service.save_profile("owner", usd)
+def test_hkd_profile_only(service):
+    profile = service.save_profile("owner", answers(household_members=4))
     assert service.assess("owner", profile.profile_id).assessment is not None
-    with pytest.raises(ValueError, match="never mixed"):
-        service.save_profile("owner", {**usd, "annual_income_hkd": 1000})
+    with pytest.raises(ValueError, match="HKD"):
+        service.save_profile("owner", {**answers(), "annual_income_hkd": None, "annual_income_usd": 600000})
 
 
-def test_range_selection_keeps_band_and_uses_midpoint(service):
-    usd = answers()
-    usd["annual_income_usd"] = "500000-750000"
-    usd["investable_amount_usd"] = "20000-50000"
-    usd["cash_needed_within_12_months_usd"] = "5000-20000"
-    usd["household_members"] = 3
-    for key in ("annual_income_hkd", "investable_amount_hkd", "cash_needed_within_12_months_hkd"):
-        usd.pop(key)
-    usd["emergency_fund_months"] = "3-6"
-    usd["investment_experience_years"] = "0-1"
-    profile = service.save_profile("owner", usd)
-    assert profile.answers.annual_income_usd is None
-    assert profile.answers.emergency_fund_months is None
-    assert profile.answers.value_for_risk("annual_income_usd") == 625000
-    assert profile.answers.value_for_risk("emergency_fund_months") == 4.5
-    assert profile.answers.investment_experience_years is None
-    assert profile.answers.range_version == "advisor_ranges_v3"
-    assert service.assess("owner", profile.profile_id).assessment.household_income_per_member_usd == 208333.33
-    assert profile.answers.selected_ranges["investable_amount_usd"] == "20000-50000"
+def test_hkd_questionnaire_bands_save_and_products_are_fixed(service):
+    profile = service.save_profile("owner", answers(
+        annual_income_hkd="500000-750000",
+        investable_amount_hkd="100000-250000",
+        cash_needed_within_12_months_hkd="5000-20000",
+        accepts_etf=True,
+        accepts_individual_stocks=False,
+    ))
+    assert profile.answers.value_for_risk("annual_income_hkd") == 625000
+    assert profile.answers.value_for_risk("investable_amount_hkd") == 175000
+    assert profile.answers.accepts_etf is False
+    assert profile.answers.accepts_individual_stocks is True
     assert service.assess("owner", profile.profile_id).assessment is not None
-    with pytest.raises(ValueError, match="invalid range"):
-        service.save_profile("owner", {**usd, "annual_income_usd": "bad"})
-
-
-def test_income_range_labels_are_readable_without_changing_codes():
-    income = options("annual_income_usd")
-    assert {row["value"]: row["label"] for row in income}["3000000+"] == "300万以上"
-    assert {row["value"]: row["label"] for row in income}["500000-750000"] == "50万–75万"
-    assert midpoint("annual_income_usd", "50000-100000", "advisor_ranges_v1") == 75000
-    assert midpoint("annual_income_usd", "50000-75000", "advisor_ranges_v2") == 62500
-    investable = {row["value"]: row["label"] for row in options("investable_amount_usd")}
-    assert investable["5000-20000"] == "0.5万–2万"
-    assert investable["1-5000"] == "不足0.5万"

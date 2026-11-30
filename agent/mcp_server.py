@@ -2466,34 +2466,6 @@ def get_financial_statements(code: str, statement: str = "indicators", period: s
 
 
 @mcp.tool
-def screen_us_stocks(profile_id: str = "", profile_version: int = 0, as_of: str = "",
-                     universe_version: str = "us_common_stock_v1", max_candidates: int = 10) -> str:
-    """Screen US common stocks against the saved, assessed local profile."""
-    import os
-    if os.getenv("VT_ADVISOR_MCP_ENABLED", "true").lower() in ("0", "false", "no", "off"):
-        return _json_error("personalized MCP research is disabled")
-    params = dict(as_of=as_of or None, universe_version=universe_version,
-                  max_candidates=max_candidates)
-    if profile_id:
-        params["profile_id"] = profile_id
-    if profile_version:
-        params["profile_version"] = profile_version
-    return _get_registry().execute("screen_us_stocks", params)
-
-
-@mcp.tool
-def build_stock_research_snapshot(symbol: str, profile_id: str, profile_version: int,
-                                  source_run_id: str = "", as_of: str = "") -> str:
-    """Build a sourced US single-stock snapshot bound to the saved local profile."""
-    import os
-    if os.getenv("VT_ADVISOR_MCP_ENABLED", "true").lower() in ("0", "false", "no", "off"):
-        return _json_error("personalized MCP research is disabled")
-    return _get_registry().execute("build_stock_research_snapshot", dict(symbol=symbol,
-        profile_id=profile_id, profile_version=profile_version,
-        source_run_id=source_run_id or None, as_of=as_of or None))
-
-
-@mcp.tool
 def get_options_chain(ticker: str, expiration: int | None = None) -> str:
     """Fetch the US-listed options chain (calls and puts) for one expiration.
 
@@ -2556,7 +2528,7 @@ def screen_market(market: str, sort_by: str = "change_pct", top_n: int = 30) -> 
 
 
 @mcp.tool
-def search_symbol(query: str, limit: int = 10) -> str:
+def search_symbol(query: str, limit: int = 10, market: str | None = None) -> str:
     """Resolve a company name or ticker fragment to candidate trading symbols.
 
     Returns candidates with their market in the project's symbol convention
@@ -2568,9 +2540,14 @@ def search_symbol(query: str, limit: int = 10) -> str:
     Args:
         query: Free-text company name or ticker fragment (Chinese or English).
         limit: Maximum number of merged candidates to return.
+        market: Optional market constraint such as ``"hk"``. Use this with a
+            Hong Kong screener code to avoid locking a same-name foreign listing.
     """
     registry = _get_registry()
-    return registry.execute("search_symbol", {"query": query, "limit": limit})
+    params: dict[str, Any] = {"query": query, "limit": limit}
+    if market is not None:
+        params["market"] = market
+    return registry.execute("search_symbol", params)
 
 
 @mcp.tool

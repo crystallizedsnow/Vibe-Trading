@@ -159,7 +159,7 @@ start_backend() {
     printf "backend already reachable at %s (external)\n" "$(service_url backend)"
     return
   fi
-  start_service backend env PYTHONPATH="$ROOT/agent" "$PYTHON_BIN" -c 'import cli, sys; raise SystemExit(cli.main(sys.argv[1:]))' serve \
+  start_service backend env PYTHONUNBUFFERED=1 PYTHONPATH="$ROOT/agent" "$PYTHON_BIN" -c 'import cli, sys; raise SystemExit(cli.main(sys.argv[1:]))' serve \
     --host "$BACKEND_HOST" \
     --port "$BACKEND_PORT"
 }
@@ -184,7 +184,7 @@ start_frontend() {
 cmd_up() {
   start_backend
   start_frontend
-  if ! wait_for_url backend "$(service_url backend)" 30 || \
+  if ! wait_for_url backend "$(service_url backend)" 90 || \
      ! wait_for_url frontend "$(service_url frontend)" 30; then
     cmd_stop
     exit 1
@@ -203,7 +203,7 @@ cmd_restart() {
     backend)
       stop_service backend
       start_backend
-      wait_for_url backend "$(service_url backend)" 30
+      wait_for_url backend "$(service_url backend)" 90
       ;;
     frontend)
       stop_service frontend

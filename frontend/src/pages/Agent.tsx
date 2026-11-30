@@ -2000,17 +2000,15 @@ export function Agent() {
         className="border-t p-4 bg-background/80 backdrop-blur-sm"
       >
         <div className="max-w-3xl mx-auto">
-          <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>{advisorProfile
-              ? `美股研究画像 v${advisorProfile.version} · ${advisorProfile.assessment?.final_level ?? "待评估"}`
-              : "尚无美股研究画像"}</span>
+          {advisorProfile && <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>港股投资画像 v{advisorProfile.version} · {advisorProfile.assessment?.final_level ?? "待评估"}</span>
             <div className="flex gap-3">
-              {advisorProfile?.assessment && !advisorProfile.assessment.blocked && (
-                <button type="button" onClick={() => composerRef.current?.fill("按我的已评估画像推荐美股研究候选")}>生成推荐</button>
+              {advisorProfile?.assessment && (
+                <button type="button" onClick={() => composerRef.current?.fill("按我的已评估画像推荐港股研究候选")}>生成推荐</button>
               )}
-              <a href="/advisor">查看或修改画像</a>
+              <a href="/advisor">查看画像</a>
             </div>
-          </div>
+          </div>}
           <LiveRuntimePanel
             ref={liveRuntimeRef}
             sessionId={sessionId}

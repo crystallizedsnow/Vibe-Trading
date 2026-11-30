@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from backtest.loaders.eastmoney_client import get_json
@@ -31,11 +32,13 @@ _CLIST_URL = "https://push2.eastmoney.com/api/qt/clist/get"
 
 # Per-market universe selectors (``fs``). A-share covers the SH/SZ main+ChiNext
 # boards plus the Beijing exchange; US covers NASDAQ/NYSE/AMEX; HK covers the
-# main-board and GEM equity markets.
+# main-board and GEM equity markets.  ``m:113`` / ``m:114`` / ``m:115`` are
+# mainland commodity-futures markets, not Hong Kong securities; including them
+# caused a turnover-ranked ``hk`` request to return futures contracts.
 _MARKET_FS: dict[str, str] = {
     "a": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048",
     "us": "m:105,m:106,m:107",
-    "hk": "m:116,m:113,m:114,m:115,m:128",
+    "hk": "m:116+t:1,m:116+t:2,m:116+t:3,m:116+t:4",
 }
 
 # Sort-key -> Eastmoney field id. f3 = change percent, f5 = traded volume (lots),
@@ -49,11 +52,12 @@ _SORT_FID: dict[str, str] = {
 
 # Column selectors requested from the endpoint, in no particular order; values
 # are read out by name from each row dict below.
-_FIELDS = "f2,f3,f4,f5,f6,f8,f12,f14"
+_FIELDS = "f2,f3,f4,f5,f6,f8,f12,f13,f14"
 
 # Defensive caps so a full-market response can never blow up the LLM context.
-_MAX_TOP_N = 100
+_MAX_TOP_N = 300
 _DEFAULT_TOP_N = 30
+_HK_CODE_RE = re.compile(r"^\d{5}$")
 
 
 def _error(message: str) -> str:
@@ -89,7 +93,7 @@ def _num(value: Any) -> float | None:
         return None
 
 
-def _shape_row(raw: Any) -> dict[str, Any] | None:
+def _shape_row(raw: Any, *, market: str) -> dict[str, Any] | None:
     """Shape one clist row dict into a normalized screener record.
 
     Args:
@@ -105,6 +109,13 @@ def _shape_row(raw: Any) -> dict[str, Any] | None:
     code = raw.get("f12")
     if not code:
         return None
+    # ``fs`` is an upstream request filter, not a data-integrity guarantee.
+    # Require Eastmoney's HK market marker and a zero-padded five-digit code so
+    # a provider-side universe regression cannot silently feed futures or a
+    # different market into an HK-equity recommendation workflow.
+    if market == "hk":
+        if str(raw.get("f13")) != "116" or not _HK_CODE_RE.fullmatch(str(code)):
+            return None
     return {
         "code": str(code),
         "name": str(raw.get("f14", "")),
@@ -161,7 +172,7 @@ def _screen_market(market: str, *, sort_by: str, top_n: int) -> list[dict[str, A
 
     rows: list[dict[str, Any]] = []
     for raw in diff:
-        shaped = _shape_row(raw)
+        shaped = _shape_row(raw, market=market)
         if shaped is not None:
             rows.append(shaped)
     return rows[:top_n]

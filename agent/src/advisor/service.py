@@ -31,9 +31,12 @@ class AdvisorProfileService:
 
     def save_profile(self, owner_id: str, answers_raw: dict[str, Any], profile_id: str | None = None,
                      expected_version: int | None = None) -> ProfileRecord:
-        answers = ProfileAnswers.model_validate(answers_raw)
-        if answers.value_for_risk("annual_income_usd") is not None and answers.household_members is None:
-            raise ValueError("household_members is required for USD household income")
+        # This questionnaire researches individual HK stocks only. Product
+        # acceptance is a fixed feature constraint, not another user step.
+        answers = ProfileAnswers.model_validate({**answers_raw,
+            "accepts_etf": False, "accepts_individual_stocks": True})
+        if answers.value_for_risk("annual_income_hkd") is not None and answers.household_members is None:
+            raise ValueError("household_members is required for HKD household income")
         canonical = json.dumps(answers.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(canonical.encode()).hexdigest()
         current = self.repo.get_current_profile(owner_id)

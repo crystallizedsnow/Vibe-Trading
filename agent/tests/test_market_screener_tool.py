@@ -17,6 +17,7 @@ _CLIST_PAYLOAD = {
         "diff": [
             {
                 "f12": "600519",
+                "f13": "1",
                 "f14": "贵州茅台",
                 "f2": 1688.0,
                 "f3": 9.98,
@@ -27,6 +28,7 @@ _CLIST_PAYLOAD = {
             },
             {
                 "f12": "000001",
+                "f13": "0",
                 "f14": "平安银行",
                 "f2": 11.5,
                 "f3": 5.01,
@@ -100,7 +102,8 @@ class TestSuccessEnvelope:
         assert mock_get.call_args.kwargs["params"]["fltt"] == "2"
 
     def test_diff_as_dict_is_normalized(self):
-        dict_diff = {"data": {"diff": {"0": _CLIST_PAYLOAD["data"]["diff"][0]}}}
+        hk_row = {**_CLIST_PAYLOAD["data"]["diff"][0], "f12": "00700", "f13": "116"}
+        dict_diff = {"data": {"diff": {"0": hk_row}}}
         with patch(
             "src.tools.market_screener_tool.get_json", return_value=dict_diff
         ):
@@ -108,7 +111,29 @@ class TestSuccessEnvelope:
 
         rows = json.loads(text)["data"]["rows"]
         assert len(rows) == 1
-        assert rows[0]["code"] == "600519"
+        assert rows[0]["code"] == "00700"
+
+    def test_hk_screen_uses_only_hk_selector_and_rejects_futures_rows(self):
+        payload = {
+            "data": {
+                "diff": [
+                    {**_CLIST_PAYLOAD["data"]["diff"][0], "f12": "agm", "f13": "113", "f14": "沪银主连"},
+                    {**_CLIST_PAYLOAD["data"]["diff"][1], "f12": "00700", "f13": "116", "f14": "腾讯控股"},
+                ]
+            }
+        }
+        with patch("src.tools.market_screener_tool.get_json", return_value=payload) as mock_get:
+            text = MarketScreenerTool().execute(market="hk", sort_by="amount", top_n=20)
+
+        params = mock_get.call_args.kwargs["params"]
+        assert params["fs"] == "m:116+t:1,m:116+t:2,m:116+t:3,m:116+t:4"
+        assert "f13" in params["fields"]
+        rows = json.loads(text)["data"]["rows"]
+        assert rows == [{
+            "code": "00700", "name": "腾讯控股", "price": 11.5,
+            "change_pct": 5.01, "change": 0.55, "volume": 9876543.0,
+            "amount": 1.1e8, "turnover_rate": None,
+        }]
 
     def test_top_n_caps_returned_rows(self):
         with patch(
