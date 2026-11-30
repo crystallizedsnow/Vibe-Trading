@@ -42,8 +42,8 @@ export function SidebarNavigation({ collapsed }: { collapsed: boolean }) {
       {!compact && <p className={cn("mb-1 px-3 text-[10px] font-medium text-muted-foreground/70", !drawer && "max-md:hidden")}>{t(`navigation.groups.${id}`)}</p>}
       <div className="space-y-0.5">
         {items.map(({ id: itemId, to, icon: Icon }) => {
-          const label = itemId === "advisor" ? "港股投资画像" : t(`layout.${itemId}`);
-          const description = itemId === "advisor" ? "查看已保存的投资画像和风险提示。" : t(`navigation.descriptions.${itemId}`);
+          const label = itemId === "advisor" ? t("advisorPage.title") : t(`layout.${itemId}`);
+          const description = itemId === "advisor" ? t("advisorPage.sidebarDescription") : t(`navigation.descriptions.${itemId}`);
           const active = isNavigationActive(to, pathname);
           return (
             <Link key={to} to={to} aria-label={label} aria-current={active ? "page" : undefined}
