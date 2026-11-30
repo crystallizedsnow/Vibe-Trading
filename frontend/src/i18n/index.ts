@@ -35,7 +35,7 @@ const localeLoaders = {
   "pt-BR": () => import("./locales/pt-BR.json"),
   id: () => import("./locales/id.json"),
   tr: () => import("./locales/tr.json"),
-} satisfies Record<LazyLanguageCode, () => Promise<{ default: typeof en }>>;
+};
 
 const LANGUAGE_STORAGE_KEY = "i18nextLng";
 const LOCALE_LOAD_ATTEMPTS = 2;

@@ -1500,6 +1500,24 @@ def test_screening_shortlist_does_not_block_workflow_selection(tmp_path: Path) -
     assert skill.allowed is True
 
 
+def test_personalized_hk_skill_loads_before_single_stock_identity(tmp_path: Path) -> None:
+    """Profile-driven HK discovery has no concrete symbol to resolve yet."""
+    ledger = GroundingLedger(
+        run_dir=tmp_path,
+        user_message="According to my investment profile, what should I buy?",
+    )
+
+    skill = ledger.authorize_tool_call(
+        "load_skill",
+        {"name": "personalized-hk-stock-research"},
+        batch_authorized_symbols=ledger.authorized_symbols,
+        call_id="skill",
+        batch_identity_status=ledger.identity_status,
+    )
+
+    assert skill.allowed is True
+
+
 def test_narrowed_lock_retires_the_screening_shortlist(tmp_path: Path) -> None:
     """Locking a shortlisted candidate must unblock the run's final answer (#955)."""
     ledger = _screened_ledger(tmp_path)

@@ -288,6 +288,38 @@ class SymbolSearchTool(BaseTool):
             if not isinstance(market_filter, str) or market_filter not in _VALID_MARKET_FILTERS:
                 return _error(f"market must be one of {list(_VALID_MARKET_FILTERS)}")
 
+        # A canonical HK code produced by ``screen_market`` already carries a
+        # venue and exact five-digit identity. Eastmoney suggest/Yahoo search
+        # are name-search endpoints and can take seconds per request (or return
+        # no row for ``00700.HK``), so do not fan out 300 such confirmations to
+        # both providers. Preserve the same strict contract: only the exact
+        # canonical HK symbol is returned, never a same-name foreign listing.
+        hk_match = _HK_CANONICAL_RE.fullmatch(query) if market_filter == "hk" else None
+        if hk_match:
+            symbol = f"{hk_match.group(1)}.HK"
+            return json.dumps(
+                {
+                    "ok": True,
+                    "market": "hk",
+                    "source": "canonical_hk",
+                    "data": {
+                        "query": query,
+                        "market_filter": "hk",
+                        "count": 1,
+                        "candidates": [{
+                            "symbol": symbol,
+                            "name": None,
+                            "market": "hk",
+                            "type": "listed_security",
+                            "exchange": "HKG",
+                            "source": "canonical_hk",
+                        }],
+                        "sources": {"canonical_hk": "ok"},
+                    },
+                },
+                ensure_ascii=False,
+            )
+
         candidates: List[Dict[str, Any]] = []
         sources: Dict[str, str] = {}
 

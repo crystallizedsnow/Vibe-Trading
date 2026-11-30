@@ -248,6 +248,12 @@ class _ReleaseMixin:
                 "label on the same visible line. Never relabel missing data as a parameter; "
                 "proposed must be derived or lie inside the observed price range; "
                 "cited needs a source in its note; count is not checked.",
+                "A metric copied directly from a successful tool result (including ROE, "
+                "debt ratios, volatility, drawdown, revenue and profit) MUST be declared "
+                "observed with the exact returned value. Do not label it derived merely "
+                "because it is a percentage. Use derived only for a new calculation, and "
+                "show the complete arithmetic expression in the note (for example, "
+                "751766000000 / 1000000000).",
                 "Reuse the exact locked symbol and venue.",
                 "Do not attach figures to a symbol no tool call in this session handled; "
                 "report it as not retrieved instead.",
@@ -386,17 +392,23 @@ class _ReleaseMixin:
             for code in (issue.get("code") for issue in validation.get("issues", []))
         }
         if issue_codes & _REDACTABLE_CODES and not self._analysis_completed:
+            has_formula_issue = bool(issue_codes & {"formula_not_evaluable", "formula_not_anchored", "operand_not_observed"})
+            has_undeclared = "figure_undeclared" in issue_codes
             if is_zh:
+                if has_formula_issue or has_undeclared:
+                    return (
+                        "上一版研究结果未通过数字证据核验：部分财务或风险指标没有按工具返回值声明，"
+                        "或缺少可验证的换算公式，因此没有发布。请重试，或要求只列出工具直接返回的指标。"
+                    )
+                return "上一版研究结果未通过安全门槛的证据核验，因此没有发布。请重试并保留工具返回的原始数字。"
+            if has_formula_issue or has_undeclared:
                 return (
-                    "我的回答被安全门槛拒绝:草稿引用了本会话未通过工具获取的价格数字,无法核验。"
-                    "请重新发起任务,让模型先调用行情工具获取数据,或要求它去掉这些价格引用后重试。"
+                    "The previous research draft failed evidence verification because some financial "
+                    "or risk metrics were not declared as the exact tool-returned values, or their "
+                    "unit conversions lacked a verifiable arithmetic formula. No result was released. "
+                    "Retry, or ask for only the metrics returned directly by the tools."
                 )
-            return (
-                "My previous answer was rejected by the verification gate: it cited price "
-                "figures that this session never obtained through a tool, so they could not "
-                "be verified. Re-run the task and let the agent fetch the market data first, "
-                "or ask it to answer without the unverified prices."
-            )
+            return "The previous research draft failed evidence verification and was not released. Please retry using the tool-returned values."
         if issue_codes & _REDACTABLE_CODES:
             # A completed analysis whose report failed the check: the draft's
             # figures, not prices, are what failed, and the run's output is

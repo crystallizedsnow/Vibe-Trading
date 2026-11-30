@@ -145,21 +145,15 @@ class TestSymbolSearchSuccess:
         assert data["count"] == len(data["candidates"])
 
     def test_market_filter_keeps_only_hong_kong_candidates(self):
-        with patch.object(
-            ss.eastmoney_client, "get_json", return_value=_eastmoney_payload()
-        ), patch.object(
-            ss.yahoo_client, "search", return_value=_yahoo_quotes()
-        ), patch.object(
-            ss.sec_edgar_client, "cik_for", return_value="0000320193"
-        ):
-            payload = json.loads(
-                ss.SymbolSearchTool().execute(query="00700.HK", market="hk")
-            )
+        payload = json.loads(
+            ss.SymbolSearchTool().execute(query="00700.HK", market="hk")
+        )
 
         assert payload["ok"] is True
         assert payload["market"] == "hk"
         assert payload["data"]["market_filter"] == "hk"
         assert [item["symbol"] for item in payload["data"]["candidates"]] == ["00700.HK"]
+        assert payload["source"] == "canonical_hk"
 
     def test_argentina_candidate_keeps_market_identity(self):
         quote = {

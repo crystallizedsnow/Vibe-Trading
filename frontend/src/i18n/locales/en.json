@@ -2585,5 +2585,12 @@
     "us": "US equities · USD",
     "hk": "Hong Kong equities · HKD",
     "cn_a": "A-shares · CNY"
+  },
+  "advisorUi": {
+    "profileLabel": "Hong Kong investment profile v{{version}} · {{level}}",
+    "pending": "Pending assessment",
+    "generate": "Generate recommendations",
+    "view": "View profile",
+    "recommendPrompt": "Recommend Hong Kong stock research candidates based on my assessed profile"
   }
 }

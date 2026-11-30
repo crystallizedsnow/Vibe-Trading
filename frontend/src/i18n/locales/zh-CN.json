@@ -2585,5 +2585,12 @@
     "us": "美股 · USD",
     "hk": "港股 · HKD",
     "cn_a": "A 股 · CNY"
+  },
+  "advisorUi": {
+    "profileLabel": "港股投资画像 v{{version}} · {{level}}",
+    "pending": "待评估",
+    "generate": "生成推荐",
+    "view": "查看画像",
+    "recommendPrompt": "按我的已评估画像推荐港股研究候选"
   }
 }

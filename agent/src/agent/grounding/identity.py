@@ -29,6 +29,11 @@ _PRIVATE_COMPANY_SKILL_NAMES = {
     "private_company_research",
 }
 
+_PERSONALIZED_HK_SKILL_NAMES = {
+    "personalized-hk-stock-research",
+    "personalized_hk_stock_research",
+}
+
 
 _SYMBOL_ARGUMENT_KEYS = {
     "code",
@@ -484,6 +489,20 @@ class _IdentityMixin:
 
         if self._is_private_company_skill(tool_name, arguments):
             return self._authorize_private_company_skill()
+
+        # Personalized HK stock discovery starts from a user profile and a
+        # market screener, so it intentionally has no single instrument to
+        # resolve yet.  Do not let the actionable-market heuristic block the
+        # workflow skill in this case.  Once the user names a concrete symbol,
+        # the normal identity gate remains unchanged.
+        if (
+            tool_name == "load_skill"
+            and str(arguments.get("name") or "").strip().casefold()
+            in _PERSONALIZED_HK_SKILL_NAMES
+            and not _scan_symbols(self.user_message)
+            and not self._identities
+        ):
+            return ToolAuthorization(allowed=True)
 
         if tool_name == "load_skill" and self._identity_required:
             frozen_status = batch_identity_status or self.identity_status

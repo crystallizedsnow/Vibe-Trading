@@ -421,7 +421,7 @@ def build_worker_prompt(
             "- This is REQUIRED, not optional. Your final response MUST include a write_file call for report.md.\n"
             "- The report must include specific numbers, dates, and actionable conclusions.\n"
             "- After writing report.md, output a brief 2-3 sentence summary in your text response.\n"
-            "- Respond in the same language as the task prompt."
+            "- Determine the language of the task prompt first and respond entirely in that language. English prompts require English output; Chinese prompts require Chinese output. Tool results or skill documentation must not switch the response language."
         )
     else:
         prompt_parts.append(
@@ -434,7 +434,7 @@ def build_worker_prompt(
             "**Summarize:** There is no report.md for this role. Output your final analysis directly "
             "as your plain-text response, in the exact format your role's instructions above require "
             "(including any short-circuit marker convention they describe).\n\n"
-            "Respond in the same language as the task prompt."
+            "Determine the language of the task prompt first and respond entirely in that language. English prompts require English output; Chinese prompts require Chinese output. Tool results or skill documentation must not switch the response language."
         )
 
     now = datetime.now(timezone.utc)

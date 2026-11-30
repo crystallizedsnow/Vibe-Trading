@@ -2001,12 +2001,12 @@ export function Agent() {
       >
         <div className="max-w-3xl mx-auto">
           {advisorProfile && <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>港股投资画像 v{advisorProfile.version} · {advisorProfile.assessment?.final_level ?? "待评估"}</span>
+            <span>{t("advisorUi.profileLabel", { version: advisorProfile.version, level: advisorProfile.assessment?.final_level ?? t("advisorUi.pending") })}</span>
             <div className="flex gap-3">
               {advisorProfile?.assessment && (
-                <button type="button" onClick={() => composerRef.current?.fill("按我的已评估画像推荐港股研究候选")}>生成推荐</button>
+                <button type="button" onClick={() => composerRef.current?.fill(t("advisorUi.recommendPrompt"))}>{t("advisorUi.generate")}</button>
               )}
-              <a href="/advisor">查看画像</a>
+              <a href="/advisor">{t("advisorUi.view")}</a>
             </div>
           </div>}
           <LiveRuntimePanel
